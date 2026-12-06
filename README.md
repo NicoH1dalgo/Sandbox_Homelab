@@ -1,22 +1,71 @@
-# Sandbox_Homelab
-In this project, I have set up a small Security Information and Event Management (SIEM) lab using Wazuh to collect, monitor, and analyze logs from multiple systems. The environment consists of:
+# Detection & Threat-Hunting Lab
 
-  Wazuh Server (Kali Linux VM): Acts as the central management and monitoring server where all logs are aggregated, analyzed, and visualized.
-  Kali Linux Agent VM: Sends system logs and events to the Wazuh server for monitoring and security analysis.
-  Windows Agent VM: Demonstrates multi-platform log collection by forwarding Windows event logs to the Wazuh server.
+A self-contained virtual lab for practising offensive techniques against a
+deliberately vulnerable target while detecting them with a network IDS and an
+endpoint hunting platform. Everything runs on one host, on an **isolated
+network** with no route to the internet or the host LAN, so nothing here can
+reach anything you don't own.
 
-Summary of Functionality
-  The agents send real-time logs to the Wazuh server.
-  The server monitors for suspicious activity, system changes, and security alerts.
-  Logs are visualized using the Wazuh dashboard, allowing centralized monitoring of both Linux and Windows systems.
-  
-Through this setup, I learned:
-  How to deploy Wazuh as a SIEM solution in a small network environment.
-  How to configure Wazuh agents on both Linux and Windows systems.
-  The basics of centralized log collection, monitoring, and alerting.
-  How to analyze system events and security alerts to improve visibility into network activity.
-  The importance of cross-platform log collection for comprehensive security monitoring.
+> ⚠️ **Isolation is the whole point.** Metasploitable is intentionally
+> insecure and the endpoint simulations are deliberately "malicious-shaped."
+> Keep every VM on the isolated segment, off NAT/bridged networking.
 
-I have also expanded with a Windows server 2022 setup as a AD DC with one windows 11 VM connected to the domain. more details in the future
+---
 
-//Shuti
+## What's in the lab
+
+All machines sit on a single isolated segment inside the host hypervisor and
+talk only to each other.
+
+- **Kali Linux** — the attacker box, used for tooling and staging payloads.
+- **Metasploitable** — the deliberately vulnerable target. Never exposed
+  outside the lab.
+- **Ubuntu + Snort** — a network sensor that sniffs the segment in promiscuous
+  mode to catch attacks on the wire.
+- **Windows endpoint** — a disposable client where endpoint-side scenarios
+  (like the pastejacking test) are detonated.
+- **Velociraptor server** — collects telemetry from the endpoint and runs the
+  hunts and automated responses.
+
+```
+                 Host machine (hypervisor)
+   ┌───────────────────────────────────────────────────────────┐
+   │   isolated LAN  (no internet)                               │
+   │                                                             │
+   │   Kali ───▶ Metasploitable                                  │
+   │     │                                                       │
+   │     └── traffic sniffed ──▶ Snort sensor                    │
+   │                                                             │
+   │   Windows endpoint ──telemetry──▶ Velociraptor server       │
+   └───────────────────────────────────────────────────────────┘
+```
+
+The idea: run something on the attacker or the endpoint, then see it get
+picked up either on the network (Snort) or on the host (Velociraptor).
+
+---
+
+## What's in here
+
+```
+lab/
+├── README.md                     ← you are here (lab overview)
+└── pastejacking-response/
+    └── README.md                 ← ClickFix/pastejacking detection + response
+```
+
+The `pastejacking-response/` module **builds on this environment** — it uses
+the Windows endpoint and the Velociraptor server described above.
+
+---
+
+## House rules
+
+- Snapshot every VM in a known-good state before a scenario, so you can roll
+  back.
+- Treat the Windows endpoint as disposable — the point is to detonate (benign)
+  things on it and watch them get caught.
+- Keep payloads pointed at loopback or lab addresses only. Nothing here should
+  ever reach a real external host.
+- If a VM genuinely needs updates, give it temporary, supervised internet
+  access and take it away afterwards — never Metasploitable.
